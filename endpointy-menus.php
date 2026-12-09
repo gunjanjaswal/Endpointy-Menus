@@ -2,14 +2,14 @@
 /**
  * Plugin Name: EndPointy Menus
  * Description: Exposes WordPress menus via a custom REST API endpoint.
- * Version: 1.3.1
+ * Version: 1.4.0
  * Author: Gunjan Jaswal
  * Author URI: https://gunjanjaswal.me
  * Plugin URI: https://github.com/gunjanjaswal/Endpointy-Menus
  * Text Domain: endpointy-menus
  * License: GPL2
  * Requires at least: 5.0
- * Tested up to: 7.1
+ * Tested up to: 7.2
  *
  * This plugin registers custom REST API routes to expose WordPress menus
  * so they can be consumed by external applications.
@@ -39,6 +39,11 @@ class Endpointy_Menus {
     const CACHE_PREFIX = 'endpointy_menus_cache_';
 
     /**
+     * Plugin version, compared with the stored one to detect updates.
+     */
+    const VERSION = '1.4.0';
+
+    /**
      * Cached settings array.
      *
      * @var array|null
@@ -58,6 +63,9 @@ class Endpointy_Menus {
         add_action( 'wp_update_nav_menu', array( $this, 'flush_cache' ) );
         add_action( 'wp_delete_nav_menu', array( $this, 'flush_cache' ) );
         add_action( 'update_option_theme_mods_' . get_option( 'stylesheet' ), array( $this, 'flush_cache' ) );
+
+        // Drop responses cached by an older version, whose items lack newer keys.
+        add_action( 'init', array( $this, 'maybe_flush_on_update' ) );
 
         // Seed a baseline modification time for ETag / Last-Modified on first run.
         register_activation_hook( __FILE__, array( __CLASS__, 'on_activate' ) );
@@ -611,6 +619,17 @@ class Endpointy_Menus {
         update_option( 'endpointy_menus_last_modified', time(), false );
     }
 
+    /**
+     * Flush the response cache once after the plugin version changes.
+     */
+    public function maybe_flush_on_update() {
+        if ( self::VERSION === get_option( 'endpointy_menus_version' ) ) {
+            return;
+        }
+        $this->flush_cache();
+        update_option( 'endpointy_menus_version', self::VERSION );
+    }
+
     /* ---------------------------------------------------------------------
      * Endpoint callbacks
      * ------------------------------------------------------------------- */
@@ -813,18 +832,22 @@ class Endpointy_Menus {
      * @return array
      */
     private function format_menu_item( $item, $meta = false, $fields = array() ) {
+        list( $path, $is_external ) = $this->link_info( $item->url );
+
         $data = array(
-            'id'        => (int) $item->ID,
-            'title'     => $item->title,
-            'url'       => $item->url,
-            'parent'    => (int) $item->menu_item_parent,
-            'order'     => (int) $item->menu_order,
-            'type'      => $item->type,
-            'object'    => $item->object,
-            'object_id' => (int) $item->object_id,
-            'target'    => $item->target,
-            'classes'   => $item->classes,
-            'xfn'       => $item->xfn,
+            'id'          => (int) $item->ID,
+            'title'       => $item->title,
+            'url'         => $item->url,
+            'path'        => $path,
+            'is_external' => $is_external,
+            'parent'      => (int) $item->menu_item_parent,
+            'order'       => (int) $item->menu_order,
+            'type'        => $item->type,
+            'object'      => $item->object,
+            'object_id'   => (int) $item->object_id,
+            'target'      => $item->target,
+            'classes'     => $item->classes,
+            'xfn'         => $item->xfn,
         );
 
         if ( $meta ) {
@@ -851,6 +874,45 @@ class Endpointy_Menus {
         $data = apply_filters( 'endpointy_menus_item', $data, $item, $meta );
 
         return $this->filter_fields( $data, $fields );
+    }
+
+    /**
+     * Work out the site-relative path of a menu link and whether it leaves the site.
+     *
+     * Links on the same host as home_url() (or with no host, like "/about" or
+     * "#top") get a root-relative path. Other hosts and non-web schemes such as
+     * mailto: count as external and get no path.
+     *
+     * @param string $url Menu item URL.
+     * @return array { 0: string|null path, 1: bool is_external }
+     */
+    private function link_info( $url ) {
+        $url   = (string) $url;
+        $parts = '' === $url ? false : wp_parse_url( $url );
+        if ( false === $parts ) {
+            return array( null, false );
+        }
+
+        if ( isset( $parts['host'] ) ) {
+            $home_host = wp_parse_url( home_url(), PHP_URL_HOST );
+            $internal  = is_string( $home_host ) && strtolower( $parts['host'] ) === strtolower( $home_host );
+        } else {
+            $internal = ! isset( $parts['scheme'] );
+        }
+
+        if ( ! $internal ) {
+            return array( null, true );
+        }
+
+        $path = wp_make_link_relative( $url );
+        // A bare host such as "https://example.com" or "https://example.com?x=1" comes back empty.
+        if ( '' === $path && isset( $parts['host'] ) ) {
+            $path = '/'
+                . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' )
+                . ( isset( $parts['fragment'] ) ? '#' . $parts['fragment'] : '' );
+        }
+
+        return array( $path, false );
     }
 
     /**

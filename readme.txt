@@ -3,7 +3,7 @@ Contributors: gunjanjaswal
 Tags: rest api, menus, navigation, headless, json
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Donate link: https://ko-fi.com/gunjanjaswal
@@ -49,6 +49,8 @@ EndPointy Menus adds custom REST API routes to expose your WordPress navigation 
 Parameters can be combined, e.g. `?nested=true&meta=true&fields=id,title,url,children&depth=2`.
 
 Every menu in the response also lists the theme `locations` it is assigned to.
+
+Each menu item includes `path` and `is_external`. For links on your own site (same host as your home URL), `path` is the root-relative link, e.g. `/about/`, ready to hand to a front-end router. Links that are already relative, like `/about` or `#top`, are passed through unchanged. If WordPress lives in a subfolder, the path keeps it, e.g. `/blog/about/`. For links to other sites, `path` is `null` and `is_external` is `true`. Links such as `mailto:` and `tel:` also count as external.
 
 **Settings (Settings → EndPointy Menus):**
 
@@ -107,6 +109,10 @@ GitHub: https://github.com/gunjanjaswal/Endpointy-Menus
 Issues: https://github.com/gunjanjaswal/Endpointy-Menus/issues
 
 == Changelog ==
+
+= 1.4.0 =
+* New: every menu item now has a `path` (the root-relative link for items on your own site, `null` otherwise) and an `is_external` flag. Headless front ends can route internal links without stripping the domain themselves. Both work with `fields=` and the `endpointy_menus_item` filter.
+* Cached responses are cleared once after updating, so the new keys show up straight away.
 
 = 1.3.1 =
 * Tested and confirmed compatible with WordPress 7.1.4.

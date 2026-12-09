@@ -2,17 +2,24 @@
 
 A WordPress plugin that exposes navigation menus via custom REST API endpoints. Perfect for headless WordPress, decoupled applications, and external integrations.
 
+![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
+![WordPress](https://img.shields.io/badge/WordPress-5.0%2B-21759B.svg?logo=wordpress&logoColor=white)
+![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.2-21759B.svg)
+![License](https://img.shields.io/badge/License-GPLv2%2B-green.svg)
+
 ## 🚀 Features
 
 - ✅ Expose all WordPress menus via REST API
 - ✅ Get menus by ID, slug, or location (e.g., `primary`, `footer`)
-- ✅ Nested menu hierarchy support with `?nested=true`
+- ✅ Nested menu hierarchy support with `?nested=true`, and `?depth=2` to cap how deep the tree goes
+- ✅ A root-relative `path` and an `is_external` flag on every item, so a headless front end can route internal links without stripping the domain
 - ✅ Rich item meta with `?meta=true` (description, featured image, excerpt)
 - ✅ Field filtering with `?fields=id,title,url` for lean payloads
 - ✅ List all registered menu locations
 - ✅ Built-in response caching (auto-flushed when menus change)
 - ✅ Admin settings page (Settings → EndPointy Menus)
 - ✅ Optional API-key authentication + CORS allow-list
+- ✅ Per-IP rate limiting and ETag / Last-Modified conditional requests
 - ✅ Developer filter hook (`endpointy_menus_item`)
 - ✅ Clean, structured JSON output
 - ✅ Lightweight and performant
@@ -107,6 +114,12 @@ GET /wp-json/endpointy-menus/v1/menus/2?nested=true
 GET /wp-json/endpointy-menus/v1/locations/primary?nested=true
 ```
 
+Add `depth` to stop the tree at a given level (0 or left out means no limit):
+
+```
+GET /wp-json/endpointy-menus/v1/menus/2?nested=true&depth=2
+```
+
 **Flat structure (default):**
 ```json
 {
@@ -151,23 +164,24 @@ All menu endpoints accept these optional parameters (combinable):
 | `nested` | `?nested=true` | Hierarchical tree with `children` arrays |
 | `meta` | `?meta=true` | Adds `description`, `attr_title`, `current`, `featured_image`, `excerpt` |
 | `fields` | `?fields=id,title,url` | Return only the listed item fields (`children` always kept in nested mode) |
+| `depth` | `?depth=2` | In nested mode, how many levels deep the tree goes (0 or left out means no limit) |
 
 ```
-GET /wp-json/endpointy-menus/v1/menus/2?nested=true&meta=true&fields=id,title,url,featured_image,children
+GET /wp-json/endpointy-menus/v1/menus/2?nested=true&meta=true&fields=id,title,url,featured_image,children&depth=2
 ```
 
 ## 🛡️ Settings, Caching & Auth
 
 A settings page lives at **Settings → EndPointy Menus**:
 
-- **Response caching** — menu responses are cached as transients with a configurable lifetime and automatically flushed whenever a menu is edited or deleted.
-- **API key** — turn on *Require API key* to protect the endpoints. Send the key as an `X-API-Key` header or an `api_key` query parameter:
+- **Response caching**: menu responses are cached as transients with a configurable lifetime and automatically flushed whenever a menu is edited or deleted.
+- **API key**: turn on *Require API key* to protect the endpoints. Send the key as an `X-API-Key` header or an `api_key` query parameter:
   ```bash
   curl -H "X-API-Key: YOUR_KEY" https://your-site.com/wp-json/endpointy-menus/v1/menus
   ```
-- **CORS** — add allowed origins (one per line, or `*`) to send `Access-Control-Allow-Origin` headers for browser clients.
-- **Rate limiting** — cap requests per minute per IP (0 = off). Responses include `X-RateLimit-Limit` / `X-RateLimit-Remaining`; over-limit requests get `429` with `Retry-After`.
-- **ETag / Last-Modified** — conditional-request support. Send `If-None-Match` or `If-Modified-Since` and unchanged menus return `304 Not Modified`:
+- **CORS**: add allowed origins (one per line, or `*`) to send `Access-Control-Allow-Origin` headers for browser clients.
+- **Rate limiting**: cap requests per minute per IP (0 = off). Responses include `X-RateLimit-Limit` / `X-RateLimit-Remaining`; over-limit requests get `429` with `Retry-After`.
+- **ETag / Last-Modified**: conditional-request support. Send `If-None-Match` or `If-Modified-Since` and unchanged menus return `304 Not Modified`:
   ```bash
   curl -H 'If-None-Match: "<etag>"' https://your-site.com/wp-json/endpointy-menus/v1/menus
   ```
@@ -191,6 +205,8 @@ Each menu item includes:
 | `id` | int | Menu item ID |
 | `title` | string | Display title |
 | `url` | string | Link URL |
+| `path` | string\|null | Root-relative path for links on this site (e.g. `/about/`), `null` for external links |
+| `is_external` | bool | `true` when the link points to another host (or a non-web scheme like `mailto:`) |
 | `parent` | int | Parent item ID (0 for top-level) |
 | `order` | int | Menu order |
 | `type` | string | Item type (post_type, taxonomy, custom, etc.) |
@@ -261,7 +277,7 @@ curl "https://your-site.com/wp-json/endpointy-menus/v1/menus/2?nested=true"
 ## 🛠️ Development
 
 ### Requirements
-- WordPress 5.0+
+- WordPress 5.0+ (tested up to 7.2)
 - PHP 7.0+
 
 ### File Structure
@@ -280,8 +296,11 @@ GPL v2 or later
 
 **Gunjan Jaswal**
 
-- Website: [https://gunjanjaswal.me](https://gunjanjaswal.me)
+- Website: [https://www.gunjanjaswal.me](https://www.gunjanjaswal.me)
+- Email: [hello@gunjanjaswal.me](mailto:hello@gunjanjaswal.me)
 - GitHub: [https://github.com/gunjanjaswal/Endpointy-Menus](https://github.com/gunjanjaswal/Endpointy-Menus)
+- WordPress.org: [https://wordpress.org/plugins/endpointy-menus/](https://wordpress.org/plugins/endpointy-menus/)
+- Ko-fi: [https://ko-fi.com/gunjanjaswal](https://ko-fi.com/gunjanjaswal)
 
 ## ☕ Support
 
@@ -291,7 +310,9 @@ If you find this plugin useful, consider supporting the developer:
 
 ## 📜 Changelog
 
-The full changelog lives in [`readme.txt`](readme.txt). Recent releases:
+### 1.4.0
+- New: every menu item now has a `path` (the root-relative link for items on your own site, `null` otherwise) and an `is_external` flag. Headless front ends can route internal links without stripping the domain themselves. Both work with `fields=` and the `endpointy_menus_item` filter.
+- Cached responses are cleared once after updating, so the new keys show up straight away.
 
 ### 1.3.1
 - Tested and confirmed compatible with WordPress 7.1.4.
@@ -301,17 +322,16 @@ The full changelog lives in [`readme.txt`](readme.txt). Recent releases:
 - Every menu response now includes the theme `locations` it is assigned to, on the single-menu endpoints as well as the list.
 
 ### 1.2.0
-- Added admin settings page under Settings → EndPointy Menus.
-- Added response caching (transients) with configurable lifetime and automatic flush on menu edits.
-- Added optional API-key authentication (X-API-Key header or api_key query param).
-- Added configurable CORS allow-list.
-- Added per-IP rate limiting with X-RateLimit headers and 429 responses.
-- Added ETag / Last-Modified conditional requests (304 Not Modified).
-- Added `/menus/slug/<slug>` endpoint to fetch a menu by slug.
-- Added `meta=true` query parameter for description, featured image, excerpt and current flag.
-- Added `fields=` query parameter to limit returned item fields.
-- Added `endpointy_menus_item` filter for developers.
-- Added menu item `count` to menu payloads and `menu_slug` to locations.
+- Added admin settings page (Settings → EndPointy Menus).
+- Added response caching with configurable lifetime and auto-flush on menu changes.
+- Added optional API-key authentication and configurable CORS allow-list.
+- Added per-IP rate limiting with `X-RateLimit-*` headers and `429` responses.
+- Added ETag / Last-Modified conditional requests (`304 Not Modified`).
+- Added `/menus/slug/<slug>` endpoint.
+- Added `meta=true` parameter (description, featured image, excerpt, current flag).
+- Added `fields=` parameter for partial responses.
+- Added `endpointy_menus_item` developer filter.
+- Added menu `count` and location `menu_slug` to responses.
 
 ### 1.1.1
 - Updated "Tested up to" to WordPress 7.0.
@@ -323,6 +343,9 @@ The full changelog lives in [`readme.txt`](readme.txt). Recent releases:
 - Added `/locations` endpoint to list all menu locations.
 - Added `/locations/<location>` endpoint to get menu by location.
 
+### 1.0.0
+- Initial release.
+
 ## 🤝 Contributing
 
 Contributions, issues, and feature requests are welcome! Feel free to check the [issues page](https://github.com/gunjanjaswal/Endpointy-Menus/issues).
@@ -333,4 +356,4 @@ Give a ⭐️ if this project helped you!
 
 ---
 
-Made with ❤️ by [Gunjan Jaswal](https://gunjanjaswal.me)
+Made with ❤️ by [Gunjan Jaswal](https://www.gunjanjaswal.me)
