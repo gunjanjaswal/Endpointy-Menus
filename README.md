@@ -2,7 +2,7 @@
 
 A WordPress plugin that exposes navigation menus via custom REST API endpoints. Perfect for headless WordPress, decoupled applications, and external integrations.
 
-![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)
 ![WordPress](https://img.shields.io/badge/WordPress-5.0%2B-21759B.svg?logo=wordpress&logoColor=white)
 ![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.2-21759B.svg)
 ![License](https://img.shields.io/badge/License-GPLv2%2B-green.svg)
@@ -309,6 +309,11 @@ If you find this plugin useful, consider supporting the developer:
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gunjanjaswal)
 
 ## 📜 Changelog
+
+### 1.4.1
+- Security: menu items that link to drafts, private posts or scheduled posts are no longer included in API responses, and excerpts of password-protected posts are left out.
+- Security: the `fields` and `depth` parameters no longer create a new cache entry for every value a visitor sends.
+- Fix: the API key "Generate" button now uses the browser's secure random generator.
 
 ### 1.4.0
 - New: every menu item now has a `path` (the root-relative link for items on your own site, `null` otherwise) and an `is_external` flag. Headless front ends can route internal links without stripping the domain themselves. Both work with `fields=` and the `endpointy_menus_item` filter.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EndPointy Menus
  * Description: Exposes WordPress menus via a custom REST API endpoint.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: Gunjan Jaswal
  * Author URI: https://gunjanjaswal.me
  * Plugin URI: https://github.com/gunjanjaswal/Endpointy-Menus
@@ -41,7 +41,7 @@ class Endpointy_Menus {
     /**
      * Plugin version, compared with the stored one to detect updates.
      */
-    const VERSION = '1.4.0';
+    const VERSION = '1.4.1';
 
     /**
      * Cached settings array.
@@ -225,7 +225,7 @@ class Endpointy_Menus {
                     esc_attr( $value )
                 );
                 printf(
-                    '<button type="button" class="button" onclick="var k=this.previousElementSibling;k.value=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));">%s</button>',
+                    '<button type="button" class="button" onclick="var k=this.previousElementSibling,b=new Uint8Array(16);window.crypto.getRandomValues(b);k.value=Array.prototype.map.call(b,function(x){return (x<16?&quot;0&quot;:&quot;&quot;)+x.toString(16);}).join(&quot;&quot;);">%s</button>',
                     esc_html__( 'Generate', 'endpointy-menus' )
                 );
                 printf(
@@ -560,10 +560,21 @@ class Endpointy_Menus {
             $base,
             $request->get_param( 'nested' ) ? 1 : 0,
             $request->get_param( 'meta' ) ? 1 : 0,
-            (string) $request->get_param( 'fields' ),
-            (int) $request->get_param( 'depth' ),
+            $this->depth_param( $request ),
         );
         return self::CACHE_PREFIX . md5( implode( '|', $parts ) );
+    }
+
+    /**
+     * Requested tree depth, with anything past 50 levels treated as unlimited
+     * so the number of cached variants stays bounded.
+     *
+     * @param WP_REST_Request $request Request.
+     * @return int
+     */
+    private function depth_param( $request ) {
+        $depth = (int) $request->get_param( 'depth' );
+        return ( $depth < 0 || $depth > 50 ) ? 0 : $depth;
     }
 
     /**
@@ -641,7 +652,7 @@ class Endpointy_Menus {
         $key    = $this->cache_key( 'menus', $request );
         $cached = $this->cache_get( $key );
         if ( false !== $cached ) {
-            return $this->respond( $cached, $request );
+            return $this->respond( $this->apply_fields_to_menus( $cached, $request ), $request );
         }
 
         $menus     = wp_get_nav_menus();
@@ -669,7 +680,45 @@ class Endpointy_Menus {
         }
 
         $this->cache_set( $key, $data );
-        return $this->respond( $data, $request );
+        return $this->respond( $this->apply_fields_to_menus( $data, $request ), $request );
+    }
+
+    /**
+     * Apply the `fields` filter to the items of every menu in a list.
+     *
+     * @param array           $menus   Menu payloads.
+     * @param WP_REST_Request $request Request.
+     * @return array
+     */
+    private function apply_fields_to_menus( $menus, $request ) {
+        $fields = $this->parse_fields( $request->get_param( 'fields' ) );
+        foreach ( $menus as $i => $menu ) {
+            $menus[ $i ]['items'] = $this->apply_fields( $menu['items'], $fields );
+        }
+        return $menus;
+    }
+
+    /**
+     * Restrict a list of items (and their children) to the requested fields.
+     *
+     * Done after caching so the `fields` value never multiplies cache entries.
+     *
+     * @param array $items  Formatted items.
+     * @param array $fields Field filter map.
+     * @return array
+     */
+    private function apply_fields( $items, $fields ) {
+        if ( empty( $fields ) || empty( $items ) ) {
+            return $items;
+        }
+        foreach ( $items as $i => $item ) {
+            $item = $this->filter_fields( $item, $fields );
+            if ( ! empty( $item['children'] ) ) {
+                $item['children'] = $this->apply_fields( $item['children'], $fields );
+            }
+            $items[ $i ] = $item;
+        }
+        return $items;
     }
 
     /**
@@ -762,6 +811,7 @@ class Endpointy_Menus {
         $key    = $this->cache_key( 'menu_' . $menu->term_id, $request );
         $cached = $this->cache_get( $key );
         if ( false !== $cached ) {
+            $cached['items'] = $this->apply_fields( $cached['items'], $this->parse_fields( $request->get_param( 'fields' ) ) );
             return $cached;
         }
 
@@ -777,6 +827,7 @@ class Endpointy_Menus {
         );
 
         $this->cache_set( $key, $payload );
+        $payload['items'] = $this->apply_fields( $payload['items'], $this->parse_fields( $request->get_param( 'fields' ) ) );
         return $payload;
     }
 
@@ -790,8 +841,12 @@ class Endpointy_Menus {
     private function prepare_items( $items, $request ) {
         $nested = (bool) $request->get_param( 'nested' );
         $meta   = (bool) $request->get_param( 'meta' );
-        $fields = $this->parse_fields( $request->get_param( 'fields' ) );
-        $depth  = (int) $request->get_param( 'depth' );
+        // Field filtering happens after caching (see apply_fields()).
+        $fields = array();
+        $depth  = $this->depth_param( $request );
+
+        // Never expose links to drafts, private or scheduled posts.
+        $items = is_array( $items ) ? array_values( array_filter( $items, array( $this, 'item_is_public' ) ) ) : array();
 
         if ( $nested ) {
             return $this->build_menu_tree( $items, 0, $meta, $fields, $depth );
@@ -806,6 +861,28 @@ class Endpointy_Menus {
             $formatted[] = $this->format_menu_item( $item, $meta, $fields );
         }
         return $formatted;
+    }
+
+    /**
+     * Whether a menu item may be shown to anyone: items pointing at a post are
+     * kept only when that post is publicly viewable.
+     *
+     * @param object $item Menu item.
+     * @return bool
+     */
+    private function item_is_public( $item ) {
+        if ( ! isset( $item->type ) || 'post_type' !== $item->type || empty( $item->object_id ) ) {
+            return true;
+        }
+        $post = get_post( (int) $item->object_id );
+        if ( ! $post ) {
+            return false;
+        }
+        if ( function_exists( 'is_post_publicly_viewable' ) ) {
+            return is_post_publicly_viewable( $post );
+        }
+        $status = get_post_status_object( get_post_status( $post ) );
+        return $status && ! empty( $status->public );
     }
 
     /**
@@ -860,7 +937,8 @@ class Endpointy_Menus {
 
             if ( 'post_type' === $item->type && $item->object_id ) {
                 $post = get_post( $item->object_id );
-                $data['excerpt'] = $post ? wp_strip_all_tags( get_the_excerpt( $post ) ) : '';
+                // Responses are cached for everyone, so never include protected text.
+                $data['excerpt'] = ( $post && '' === (string) $post->post_password ) ? wp_strip_all_tags( get_the_excerpt( $post ) ) : '';
             }
         }
 
