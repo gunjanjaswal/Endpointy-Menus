@@ -3,7 +3,7 @@ Contributors: gunjanjaswal
 Tags: rest api, menus, navigation, headless, json
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Donate link: https://ko-fi.com/gunjanjaswal
@@ -109,6 +109,9 @@ GitHub: https://github.com/gunjanjaswal/Endpointy-Menus
 Issues: https://github.com/gunjanjaswal/Endpointy-Menus/issues
 
 == Changelog ==
+
+= 1.4.2 =
+* Moved the "Tested up to" value out of the main plugin file. It now lives only in readme.txt, as WordPress.org requires. No feature changes.
 
 = 1.4.1 =
 * Security: menu items that link to drafts, private posts or scheduled posts are no longer included in API responses, and excerpts of password-protected posts are left out.

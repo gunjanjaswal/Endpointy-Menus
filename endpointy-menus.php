@@ -2,14 +2,13 @@
 /**
  * Plugin Name: EndPointy Menus
  * Description: Exposes WordPress menus via a custom REST API endpoint.
- * Version: 1.4.1
+ * Version: 1.4.2
  * Author: Gunjan Jaswal
  * Author URI: https://gunjanjaswal.me
  * Plugin URI: https://github.com/gunjanjaswal/Endpointy-Menus
  * Text Domain: endpointy-menus
  * License: GPL2
  * Requires at least: 5.0
- * Tested up to: 7.2
  *
  * This plugin registers custom REST API routes to expose WordPress menus
  * so they can be consumed by external applications.
@@ -41,7 +40,7 @@ class Endpointy_Menus {
     /**
      * Plugin version, compared with the stored one to detect updates.
      */
-    const VERSION = '1.4.1';
+    const VERSION = '1.4.2';
 
     /**
      * Cached settings array.
