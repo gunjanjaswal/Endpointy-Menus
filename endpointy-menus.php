@@ -533,7 +533,7 @@ class Endpointy_Menus {
         $ims = $request->get_header( 'if_modified_since' );
 
         $etag_match = ( null !== $inm && trim( $inm ) === $etag );
-        $time_match = ( $last_mod && null !== $ims && strtotime( $ims ) >= $modified );
+        $time_match = ( null === $inm && $last_mod && null !== $ims && strtotime( $ims ) >= $modified );
 
         if ( $etag_match || $time_match ) {
             $response->set_status( 304 );
